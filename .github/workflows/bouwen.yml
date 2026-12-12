@@ -1,0 +1,45 @@
+# Bouwt de partituur en het geluid bij elke push. Bij een tag (v1, v1.1, ...)
+# komen de bestanden bij een release.
+#
+# De video (make mp4) doet hier nog niet mee: daarvoor is ly2video nodig, en
+# dat staat nog niet openbaar op GitHub. Als het er is: een stap toevoegen met
+# `pip install git+https://github.com/.../ly2video` en mp4 bij de
+# make-doelen zetten.
+
+name: bouwen
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bouwen:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gereedschap installeren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            lilypond fonts-linuxlibertine \
+            fluidsynth fluid-soundfont-gm ffmpeg
+
+      - name: Bouwen
+        run: make pdf midi mp3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: de-kelk-van-frank
+          path: uitvoer/
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" uitvoer/* --title "De kelk van Frank $GITHUB_REF_NAME" --notes ""
