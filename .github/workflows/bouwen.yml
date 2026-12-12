@@ -1,10 +1,9 @@
-# Bouwt de partituur en het geluid bij elke push. Bij een tag (v1, v1.1, ...)
-# komen de bestanden bij een release.
+# Bouwt de partituren, het geluid en de video bij elke push. Bij een tag (v1,
+# v1.1, ...) komen de bestanden bij een release.
 #
-# De video (make mp4) doet hier nog niet mee: daarvoor is ly2video nodig, en
-# dat staat nog niet openbaar op GitHub. Als het er is: een stap toevoegen met
-# `pip install git+https://github.com/.../ly2video` en mp4 bij de
-# make-doelen zetten.
+# De video maakt ly2video. Dat staat vast op een tag, zodat een release altijd
+# met dezelfde versie wordt gebouwd. Een nieuwe versie gebruiken: LY2VIDEO_REF
+# hieronder aanpassen.
 
 name: bouwen
 
@@ -17,21 +16,34 @@ on:
 permissions:
   contents: write
 
+env:
+  LY2VIDEO_REF: v0.1.1
+
 jobs:
   bouwen:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
+      # fonts-noto-core: de SVG's voor de video vragen om "serif" en
+      # "sans-serif"; lokaal zijn dat Noto Serif en Noto Sans, en met dit
+      # pakket ook hier, zodat de video er hetzelfde uitziet.
       - name: Gereedschap installeren
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            lilypond fonts-linuxlibertine \
-            fluidsynth fluid-soundfont-gm ffmpeg
+            lilypond fonts-linuxlibertine fonts-noto-core \
+            fluidsynth fluid-soundfont-gm ffmpeg libcairo2
+
+      # pipx, omdat Ubuntu pip buiten een venv weigert (PEP 668); pipx zet
+      # ly2video in een eigen venv en het commando in het PATH.
+      - name: ly2video installeren
+        run: |
+          pipx install "git+https://github.com/MacLotsen/ly2video@${LY2VIDEO_REF}"
+          ly2video --version
 
       - name: Bouwen
-        run: make pdf midi mp3
+        run: make pdf midi mp3 mp4
 
       - uses: actions/upload-artifact@v4
         with:
